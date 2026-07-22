@@ -213,52 +213,71 @@ void SensorServer::apply_staged_updates(std::vector<int>& fds_to_remove,
   }
 }
 
+parse_result extract_frame(std::span<const uint8_t> data) {
+  // check if we have a header to read
+  if (data.size() < sizeof(control_frame_header)) {
+    return {.protocol_error = false, .bytes_consumed = 0};
+  }
+
+  // read the header data
+  control_frame_header header;
+  std::memcpy(&header, data.data(), sizeof(control_frame_header));
+
+  uint16_t magic = ntohs(header.magic);
+  uint32_t payload_length = ntohl(header.payload_length);
+
+  if (magic != magic_val) {
+    return {.protocol_error = true};
+  }
+
+  // check if we have enough data for a complete frame
+  uint32_t total_packet_size = sizeof(control_frame_header) + payload_length;
+  if (data.size() < total_packet_size) {
+    return {.protocol_error = false, .bytes_consumed = 0};
+  }
+
+  // verify the flatbuffer
+  const uint8_t* payload_ptr = data.data() + sizeof(control_frame_header);
+  flatbuffers::Verifier verifier(payload_ptr, payload_length);
+
+  if (!VerifyMessageBuffer(verifier)) {
+    // buffer verification failed, drop the entire frame
+    return {.protocol_error = false, .bytes_consumed = total_packet_size};
+  }
+
+  return {.protocol_error = false,
+          .bytes_consumed = total_packet_size,
+          .message = GetMessage(payload_ptr)};
+}
+
 int SensorServer::process_client_buffer(buffer_ctx_t& context,
                                         const MessageCallback& callback) {
   // greedily process Telemetry data from the client buffer
   while (true) {
-    // if we dont' have enough data to produce a control frame header, break
-    if (context.rx_buffer.size() < sizeof(control_frame_header)) {
-      break;
-    }
+    std::span<const uint8_t> buffer_view(context.rx_buffer);
 
-    // read the header data
-    control_frame_header header;
-    std::memcpy(&header, context.rx_buffer.data(),
-                sizeof(control_frame_header));
+    parse_result result = extract_frame(buffer_view);
 
-    // convert from network to host format
-    uint16_t magic = ntohs(header.magic);
-    uint32_t payload_len = ntohl(header.payload_length);
-
-    // validate the magic number
-    if (magic != magic_val) {
-      LOG_ERROR(TAG) << "protocol violation: bad magic bytes 0x" << std::hex
-                     << magic << ". Returning early.";
+    // protocol error occurs
+    if (result.protocol_error) {
+      LOG_ERROR(TAG) << "protocol violation: bad magic bytes. returning early.";
       return -1;
     }
 
-    // check if we have the complete flatbuffer
-    uint32_t total_packet_size = sizeof(control_frame_header) + payload_len;
-    if (context.rx_buffer.size() < total_packet_size) {
+    // no error and no bytes consumed, insufficient data to construct a frame
+    if (result.bytes_consumed == 0) {
       break;
     }
 
-    const uint8_t* payload_ptr =
-        context.rx_buffer.data() + sizeof(control_frame_header);
-
-    // verify the data
-    flatbuffers::Verifier verifier(payload_ptr, payload_len);
-    if (VerifyMessageBuffer(verifier)) {
-      auto message = GetMessage(payload_ptr);
-
+    // valid message decoded
+    if (result.message != nullptr) {
       LOG_DEBUG(TAG) << "data verified, delegating to callback";
-      callback(*message);
+      callback(*(result.message));
     }
 
     // clear the frame from the buffer
     context.rx_buffer.erase(context.rx_buffer.begin(),
-                            context.rx_buffer.begin() + total_packet_size);
+                            context.rx_buffer.begin() + result.bytes_consumed);
   }
 
   return 0;

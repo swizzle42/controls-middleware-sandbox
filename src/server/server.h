@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <string_view>
 #include <thread>
 #include <vector>
@@ -17,8 +18,19 @@ namespace controls_middleware {
 // context for client data buffer
 typedef struct {
   std::vector<uint8_t> rx_buffer;
-  size_t read_ptr{0};
 } buffer_ctx_t;
+
+// result from data parsing
+struct parse_result {
+  bool protocol_error{false};       // true if magic bytes are wrong
+  size_t bytes_consumed{0};         // number of bytes to erase from the buffer
+  const Message* message{nullptr};  // pointer to the valid flatbuffer
+};
+
+/**
+ * @brief extract a frame from the client buffer
+ */
+parse_result extract_frame(std::span<const uint8_t> data);
 
 class SensorServer {
  public:
