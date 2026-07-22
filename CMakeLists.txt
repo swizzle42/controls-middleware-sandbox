@@ -31,7 +31,8 @@ flatbuffers_generate_headers(TARGET telemetry_schema_headers SCHEMAS
 
 # add a common library
 add_library(controls_common src/common/logging.cpp src/common/dispatcher.cpp)
-target_link_libraries(controls_common PRIVATE flatbuffers telemetry_schema_headers)
+target_link_libraries(controls_common PRIVATE flatbuffers
+                                              telemetry_schema_headers)
 target_include_directories(controls_common PUBLIC "${CMAKE_SOURCE_DIR}/include")
 
 # broker server executable
@@ -48,3 +49,27 @@ target_link_libraries(sensor_client PRIVATE controls_common flatbuffers
 
 # include custom targets
 include(cmake/format.cmake)
+
+# Testing with Catch2
+include(FetchContent)
+
+# Fetch Catch2 from Github
+FetchContent_Declare(
+  Catch2
+  GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+  GIT_TAG v3.15.2)
+FetchContent_MakeAvailable(Catch2)
+
+# Enable CTest integration
+include(CTest)
+
+# Create the test executable
+add_executable(broker_tests tests/test_serialisation.cpp)
+target_link_libraries(broker_tests PRIVATE 
+    Catch2::Catch2WithMain
+    controls_common
+    flatbuffers
+    telemetry_schema_headers
+)
+
+add_test(NAME BrokerTests COMMAND broker_tests)
