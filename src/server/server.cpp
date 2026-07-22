@@ -242,7 +242,9 @@ parse_result extract_frame(std::span<const uint8_t> data) {
 
   if (!VerifyMessageBuffer(verifier)) {
     // buffer verification failed, drop the entire frame
-    return {.protocol_error = false, .bytes_consumed = total_packet_size};
+    return {.protocol_error = false,
+            .bytes_consumed = total_packet_size,
+            .message = nullptr};
   }
 
   return {.protocol_error = false,
