@@ -89,23 +89,26 @@ target_include_directories(client_core PUBLIC "${CMAKE_SOURCE_DIR}/src/client")
 target_link_libraries(client_core PUBLIC common)
 
 # Server
-add_executable(broker_server src/server/main.cpp)
-target_link_libraries(broker_server PRIVATE server_core)
+add_executable(server src/server/main.cpp)
+target_link_libraries(server PRIVATE server_core)
 
 # Client
-add_executable(sensor_client src/client/main.cpp)
-target_link_libraries(sensor_client PRIVATE client_core)
+add_executable(client src/client/main.cpp)
+target_link_libraries(client PRIVATE client_core)
 
 # Tests
-add_executable(broker_tests)
-target_sources(broker_tests
+add_executable(tests)
+target_sources(tests
 PRIVATE
+tests/helper_messages.h
 tests/test_serialisation.cpp
 tests/test_message_parsing.cpp
 tests/test_unique_fd.cpp
+tests/test_server.cpp
 )
-target_link_libraries(broker_tests PRIVATE 
+target_link_libraries(tests PRIVATE 
     Catch2::Catch2WithMain
+    utility
     common
     server_core
 )

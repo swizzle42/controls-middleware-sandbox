@@ -44,6 +44,16 @@ class Server {
    */
   void listen_loop(std::stop_token stop_token, MessageCallback callback);
 
+  /**
+   * @brief method to inject a connection to the server
+   */
+  void inject_connection(UniqueFd connected_socket);
+
+  /**
+   * @brief method to get number of connected clients
+   */
+  int get_client_count() const;
+
  private:
   std::jthread m_worker_thread;
   std::atomic<bool> m_is_running{false};

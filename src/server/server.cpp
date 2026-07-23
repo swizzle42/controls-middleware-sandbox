@@ -77,6 +77,11 @@ void Server::listen_loop(std::stop_token stop_token, MessageCallback callback) {
   }
 }
 
+void Server::inject_connection(UniqueFd connected_socket) {
+  m_clients.emplace_back(std::move(connected_socket));
+  rebuild_monitor_list();
+}
+
 UniqueFd Server::accept_new_connection() {
   int new_client_raw =
       accept4(m_listener_socket.get(), nullptr, nullptr, SOCK_NONBLOCK);
@@ -132,6 +137,10 @@ void Server::rebuild_monitor_list() {
   for (const auto& client : m_clients) {
     m_monitor_list.push_back({client.socket.get(), POLLIN, 0});
   }
+}
+
+int Server::get_client_count() const {
+  return m_clients.size();
 }
 
 }  // namespace middleware
