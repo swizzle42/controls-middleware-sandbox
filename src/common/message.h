@@ -1,8 +1,11 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 
-namespace controls_middleware {
+#include "message_generated.h"
+
+namespace middleware {
 
 const static uint16_t magic_val = 0xFACE;
 
@@ -18,4 +21,6 @@ struct message_header {
 };  // 8 bytes
 #pragma pack(pop)
 
-}  // namespace controls_middleware
+using MessageCallback = std::function<void(const Message&)>;
+
+}  // namespace middleware

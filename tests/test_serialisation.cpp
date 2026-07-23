@@ -2,7 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "flatbuffers/flatbuffers.h"
-#include "telemetry_generated.h"
+#include "message_generated.h"
 
 TEST_CASE("Telemetry Message Serialisation and Deserialisation",
           "[flatbuffers][message][telemetry]") {
@@ -14,14 +14,13 @@ TEST_CASE("Telemetry Message Serialisation and Deserialisation",
   float expected_value{420.123f};
 
   // create a telemetry payload
-  auto telemetry_offset = controls_middleware::CreateTelemetry(
-      builder, expected_id, expected_status, expected_timestamp,
-      expected_value);
+  auto telemetry_offset =
+      middleware::CreateTelemetry(builder, expected_id, expected_status,
+                                  expected_timestamp, expected_value);
 
   // place into a message
-  auto message_offset = controls_middleware::CreateMessage(
-      builder, controls_middleware::Payload_Telemetry,
-      telemetry_offset.Union());
+  auto message_offset = middleware::CreateMessage(
+      builder, middleware::Payload_Telemetry, telemetry_offset.Union());
 
   builder.Finish(message_offset);
 
@@ -33,20 +32,19 @@ TEST_CASE("Telemetry Message Serialisation and Deserialisation",
 
   // verify the message wrapper
   flatbuffers::Verifier verifier(buffer_ptr, buffer_size);
-  REQUIRE(controls_middleware::VerifyMessageBuffer(verifier));
+  REQUIRE(middleware::VerifyMessageBuffer(verifier));
 
   // deserialise the telemetry message
-  const controls_middleware::Message* deserialised_message =
-      controls_middleware::GetMessage(buffer_ptr);
+  const middleware::Message* deserialised_message =
+      middleware::GetMessage(buffer_ptr);
 
-  const controls_middleware::Telemetry* deserialised_telemetry =
-      static_cast<const controls_middleware::Telemetry*>(
+  const middleware::Telemetry* deserialised_telemetry =
+      static_cast<const middleware::Telemetry*>(
           deserialised_message->payload());
 
   // verify the telemetry payload
-  REQUIRE(controls_middleware::VerifyPayload(
-              verifier, deserialised_telemetry,
-              controls_middleware::Payload_Telemetry) == true);
+  REQUIRE(middleware::VerifyPayload(verifier, deserialised_telemetry,
+                                    middleware::Payload_Telemetry) == true);
 
   REQUIRE(deserialised_telemetry->device_id() == expected_id);
   REQUIRE(deserialised_telemetry->status() == expected_status);

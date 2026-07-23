@@ -2,11 +2,11 @@
 
 #include <iostream>
 
-#include "logging.h"
+#include "utility/logging.h"
 
 static const char* TAG = "dispatcher";
 
-namespace controls_middleware {
+namespace middleware {
 
 void dispatcher(const Message& message) {
   switch (message.payload_type()) {
@@ -48,4 +48,4 @@ void dispatcher(const Message& message) {
   }
 }
 
-}  // namespace controls_middleware
+}  // namespace middleware

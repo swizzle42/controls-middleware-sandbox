@@ -1,9 +1,9 @@
 #pragma once
 
-#include "telemetry_generated.h"
+#include "message_generated.h"
 
-namespace controls_middleware {
+namespace middleware {
 
 void dispatcher(const Message& message);
 
-}  // namespace controls_middleware
+}  // namespace middleware

@@ -1,4 +1,4 @@
-namespace controls_middleware;
+namespace middleware;
 
 table Telemetry {
     device_id: uint16;

@@ -4,12 +4,15 @@
 #include <iostream>
 #include <thread>
 
-#include "dispatcher.h"
-#include "logging.h"
+#include "common/dispatcher.h"
+#include "message_generated.h"
+#include "network_utils.h"
 #include "server.h"
-#include "telemetry_generated.h"
+#include "utility/logging.h"
 
 static const char* TAG = "broker";
+
+using namespace middleware;
 
 std::atomic_bool running = true;
 
@@ -23,9 +26,11 @@ int main() {
   std::signal(SIGTERM, signal_handler);
 
   try {
-    controls_middleware::SensorServer server("127.0.0.1", 8080);
+    UniqueFd listener_fd = network::create_tcp_listener("127.0.0.1", 8080);
 
-    server.start(controls_middleware::dispatcher);
+    Server server(std::move(listener_fd));
+
+    server.start(dispatcher);
     LOG_INFO(TAG) << "sensor server started in the background";
 
     LOG_INFO(TAG) << "main loop alive, awaiting sensor telemetry...";

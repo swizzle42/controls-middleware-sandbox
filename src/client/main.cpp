@@ -6,10 +6,10 @@
 #include <thread>
 
 #include "client.h"
-#include "logging.h"
-#include "message.h"
+#include "common/message.h"
 #include "flatbuffers/flatbuffers.h"
-#include "telemetry_generated.h"
+#include "message_generated.h"
+#include "utility/logging.h"
 
 static const char *TAG = "SensorClient";
 
@@ -18,7 +18,7 @@ void signal_handler(int sig) {
   exit(sig);
 }
 
-flatbuffers::Offset<controls_middleware::Message> generate_telemetry_message(
+flatbuffers::Offset<middleware::Message> generate_telemetry_message(
     flatbuffers::FlatBufferBuilder &builder, int id, float metric_value) {
   // create timestamp
   auto now = std::chrono::system_clock::now();
@@ -31,17 +31,16 @@ flatbuffers::Offset<controls_middleware::Message> generate_telemetry_message(
   uint64_t timestamp = static_cast<uint64_t>(millis);
   float value = metric_value;
 
-  auto telemetry_offset = controls_middleware::CreateTelemetry(
-      builder, device_id, status, timestamp, value);
+  auto telemetry_offset =
+      middleware::CreateTelemetry(builder, device_id, status, timestamp, value);
 
-  auto message_offset = controls_middleware::CreateMessage(
-      builder, controls_middleware::Payload_Telemetry,
-      telemetry_offset.Union());
+  auto message_offset = middleware::CreateMessage(
+      builder, middleware::Payload_Telemetry, telemetry_offset.Union());
 
   return message_offset;
 }
 
-flatbuffers::Offset<controls_middleware::Message> generate_command_message(
+flatbuffers::Offset<middleware::Message> generate_command_message(
     flatbuffers::FlatBufferBuilder &builder, int id, std::string_view cmd) {
   // create timestamp
   auto now = std::chrono::system_clock::now();
@@ -54,16 +53,16 @@ flatbuffers::Offset<controls_middleware::Message> generate_command_message(
 
   auto cmd_string = builder.CreateString(cmd);
 
-  auto command_offset = controls_middleware::CreateCommand(
-      builder, device_id, timestamp, cmd_string);
+  auto command_offset =
+      middleware::CreateCommand(builder, device_id, timestamp, cmd_string);
 
-  auto message_offset = controls_middleware::CreateMessage(
-      builder, controls_middleware::Payload_Command, command_offset.Union());
+  auto message_offset = middleware::CreateMessage(
+      builder, middleware::Payload_Command, command_offset.Union());
 
   return message_offset;
 }
 
-flatbuffers::Offset<controls_middleware::Message> generate_heartbeat_message(
+flatbuffers::Offset<middleware::Message> generate_heartbeat_message(
     flatbuffers::FlatBufferBuilder &builder, int id) {
   // create timestamp
   auto now = std::chrono::system_clock::now();
@@ -75,18 +74,17 @@ flatbuffers::Offset<controls_middleware::Message> generate_heartbeat_message(
   uint64_t timestamp = static_cast<uint64_t>(millis);
 
   auto heartbeat_offset =
-      controls_middleware::CreateHeartbeat(builder, device_id, timestamp);
+      middleware::CreateHeartbeat(builder, device_id, timestamp);
 
-  auto message_offset = controls_middleware::CreateMessage(
-      builder, controls_middleware::Payload_Heartbeat,
-      heartbeat_offset.Union());
+  auto message_offset = middleware::CreateMessage(
+      builder, middleware::Payload_Heartbeat, heartbeat_offset.Union());
 
   return message_offset;
 }
 
-flatbuffers::Offset<controls_middleware::Message> generate_empty_message(
+flatbuffers::Offset<middleware::Message> generate_empty_message(
     flatbuffers::FlatBufferBuilder &builder) {
-  return controls_middleware::CreateMessage(builder);
+  return middleware::CreateMessage(builder);
 }
 
 int main(int argc, char *argv[]) {
@@ -99,11 +97,11 @@ int main(int argc, char *argv[]) {
 
   // convert message type
   auto convert_msg_type = [](const int payload_type) {
-    if (payload_type >= controls_middleware::Payload_MIN ||
-        payload_type <= controls_middleware::Payload_MAX) {
-      return static_cast<controls_middleware::Payload>(payload_type);
+    if (payload_type >= middleware::Payload_MIN ||
+        payload_type <= middleware::Payload_MAX) {
+      return static_cast<middleware::Payload>(payload_type);
     } else {
-      return controls_middleware::Payload_NONE;
+      return middleware::Payload_NONE;
     }
   };
 
@@ -113,7 +111,7 @@ int main(int argc, char *argv[]) {
   LOG_INFO(TAG) << "sensor begin with id=" << id;
 
   try {
-    controls_middleware::SensorClient client("127.0.0.1", 8080);
+    middleware::SensorClient client("127.0.0.1", 8080);
     LOG_INFO(TAG) << "successful connection to server";
 
     // create message builder
@@ -122,20 +120,20 @@ int main(int argc, char *argv[]) {
     while (true) {
       // generate the payload
       switch (payload_type) {
-        case controls_middleware::Payload_Telemetry: {
+        case middleware::Payload_Telemetry: {
           auto message = generate_telemetry_message(builder, id, 42.123f);
           builder.Finish(message);
           break;
         }
 
-        case controls_middleware::Payload_Command: {
+        case middleware::Payload_Command: {
           auto message =
               generate_command_message(builder, id, "this is a command");
           builder.Finish(message);
           break;
         }
 
-        case controls_middleware::Payload_Heartbeat: {
+        case middleware::Payload_Heartbeat: {
           auto message = generate_heartbeat_message(builder, id);
           builder.Finish(message);
           break;
@@ -148,8 +146,7 @@ int main(int argc, char *argv[]) {
       }
 
       LOG_INFO(TAG) << "sending message";
-      client.send_packet(builder, controls_middleware::msg_type_enum::TELEMETRY,
-                         1);
+      client.send_packet(builder, middleware::msg_type_enum::TELEMETRY, 1);
       LOG_INFO(TAG) << "message sent successfully";
 
       // clear the builder

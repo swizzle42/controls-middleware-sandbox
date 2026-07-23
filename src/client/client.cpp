@@ -12,11 +12,11 @@
 #include <stdexcept>
 #include <string>
 
-#include "logging.h"
+#include "utility/logging.h"
 
 static const char* TAG = "sensor_client";
 
-namespace controls_middleware {
+namespace middleware {
 SensorClient::SensorClient(std::string_view ip_address, uint16_t port) {
   // get address info
   int status;
@@ -147,4 +147,4 @@ int SensorClient::send_all(iovec* iov, int iovcnt) {
   return 0;
 }
 
-}  // namespace controls_middleware
+}  // namespace middleware
