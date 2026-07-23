@@ -4,8 +4,8 @@
 #include <iostream>
 #include <thread>
 
-#include "controls_middleware/dispatcher.h"
-#include "controls_middleware/logging.h"
+#include "dispatcher.h"
+#include "logging.h"
 #include "server.h"
 #include "telemetry_generated.h"
 

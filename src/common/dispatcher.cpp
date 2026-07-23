@@ -1,8 +1,8 @@
-#include "controls_middleware/dispatcher.h"
+#include "dispatcher.h"
 
 #include <iostream>
 
-#include "controls_middleware/logging.h"
+#include "logging.h"
 
 static const char* TAG = "dispatcher";
 

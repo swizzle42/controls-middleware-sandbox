@@ -6,8 +6,8 @@
 #include <thread>
 
 #include "client.h"
-#include "controls_middleware/logging.h"
-#include "controls_middleware/packet.h"
+#include "logging.h"
+#include "message.h"
 #include "flatbuffers/flatbuffers.h"
 #include "telemetry_generated.h"
 

@@ -1,4 +1,4 @@
-#include "controls_middleware/logging.h"
+#include "logging.h"
 
 #include <atomic>
 #include <chrono>

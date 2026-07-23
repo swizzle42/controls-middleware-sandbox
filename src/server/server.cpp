@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "controls_middleware/logging.h"
+#include "logging.h"
 #include "flatbuffers/flatbuffers.h"
 #include "telemetry_generated.h"
 
@@ -215,13 +215,13 @@ void SensorServer::apply_staged_updates(std::vector<int>& fds_to_remove,
 
 parse_result extract_frame(std::span<const uint8_t> data) {
   // check if we have a header to read
-  if (data.size() < sizeof(control_frame_header)) {
+  if (data.size() < sizeof(message_header)) {
     return {.protocol_error = false, .bytes_consumed = 0};
   }
 
   // read the header data
-  control_frame_header header;
-  std::memcpy(&header, data.data(), sizeof(control_frame_header));
+  message_header header;
+  std::memcpy(&header, data.data(), sizeof(message_header));
 
   uint16_t magic = ntohs(header.magic);
   uint32_t payload_length = ntohl(header.payload_length);
@@ -231,13 +231,13 @@ parse_result extract_frame(std::span<const uint8_t> data) {
   }
 
   // check if we have enough data for a complete frame
-  uint32_t total_packet_size = sizeof(control_frame_header) + payload_length;
+  uint32_t total_packet_size = sizeof(message_header) + payload_length;
   if (data.size() < total_packet_size) {
     return {.protocol_error = false, .bytes_consumed = 0};
   }
 
   // verify the flatbuffer
-  const uint8_t* payload_ptr = data.data() + sizeof(control_frame_header);
+  const uint8_t* payload_ptr = data.data() + sizeof(message_header);
   flatbuffers::Verifier verifier(payload_ptr, payload_length);
 
   if (!VerifyMessageBuffer(verifier)) {

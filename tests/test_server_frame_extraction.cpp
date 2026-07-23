@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "arpa/inet.h"
-#include "controls_middleware/packet.h"
+#include "message.h"
 
 std::vector<uint8_t> generate_valid_network_packet() {
   flatbuffers::FlatBufferBuilder builder(1024);
@@ -23,7 +23,7 @@ std::vector<uint8_t> generate_valid_network_packet() {
 
   uint32_t payload_length = builder.GetSize();
 
-  controls_middleware::control_frame_header header;
+  controls_middleware::message_header header;
   header.magic = htons(controls_middleware::magic_val);
   header.version = 1;
   header.msg_type = controls_middleware::msg_type_enum::TELEMETRY;
@@ -51,7 +51,7 @@ TEST_CASE("Parse TCP stream and extract a frame", "[network][parsing]") {
   }
 
   SECTION("Incomplete header returns early (TCP Fragmentation)") {
-    size_t partial_size = sizeof(controls_middleware::control_frame_header) - 1;
+    size_t partial_size = sizeof(controls_middleware::message_header) - 1;
     std::span<const uint8_t> partial_payload(valid_packet.data(), partial_size);
     auto result = controls_middleware::extract_frame(partial_payload);
 
@@ -61,7 +61,7 @@ TEST_CASE("Parse TCP stream and extract a frame", "[network][parsing]") {
   }
 
   SECTION("Incomplete payload returns early (TCP Fragmentation)") {
-    size_t partial_size = sizeof(controls_middleware::control_frame_header) + 1;
+    size_t partial_size = sizeof(controls_middleware::message_header) + 1;
     std::span<const uint8_t> partial_payload(valid_packet.data(), partial_size);
     auto result = controls_middleware::extract_frame(partial_payload);
 
@@ -72,8 +72,8 @@ TEST_CASE("Parse TCP stream and extract a frame", "[network][parsing]") {
 
   SECTION("Corrupted magic bytes trigger protocol error") {
     std::vector<uint8_t> corrupted_packet = valid_packet;
-    controls_middleware::control_frame_header* bad_header =
-        reinterpret_cast<controls_middleware::control_frame_header*>(
+    controls_middleware::message_header* bad_header =
+        reinterpret_cast<controls_middleware::message_header*>(
             corrupted_packet.data());
     bad_header->magic = htons(0x0000);  // incorrect magic value
 
@@ -86,7 +86,7 @@ TEST_CASE("Parse TCP stream and extract a frame", "[network][parsing]") {
   SECTION("Corrupted flatbuffer is rejected: mangle root offset") {
     std::vector<uint8_t> corrupted_packet = valid_packet;
     uint8_t* payload_start = corrupted_packet.data() +
-                             sizeof(controls_middleware::control_frame_header);
+                             sizeof(controls_middleware::message_header);
 
     // set the root offset as nonsense
     std::memset(payload_start, 0xAB, 4);
@@ -103,8 +103,8 @@ TEST_CASE("Parse TCP stream and extract a frame", "[network][parsing]") {
       "Corrupted flatbuffer is rejected: payload length is greater than actual "
       "payload length") {
     std::vector<uint8_t> short_packet = valid_packet;
-    controls_middleware::control_frame_header* header =
-        reinterpret_cast<controls_middleware::control_frame_header*>(
+    controls_middleware::message_header* header =
+        reinterpret_cast<controls_middleware::message_header*>(
             short_packet.data());
 
     header->payload_length = htonl(10000);
@@ -121,9 +121,9 @@ TEST_CASE("Parse TCP stream and extract a frame", "[network][parsing]") {
     std::vector<uint8_t> corrupted_packet = valid_packet;
 
     uint8_t* payload_start = corrupted_packet.data() +
-                             sizeof(controls_middleware::control_frame_header);
+                             sizeof(controls_middleware::message_header);
     uint8_t payload_len = corrupted_packet.size() -
-                          sizeof(controls_middleware::control_frame_header);
+                          sizeof(controls_middleware::message_header);
 
     // set the root offset as nonsense
     std::memset(payload_start, 0xAB, payload_len);
@@ -139,8 +139,8 @@ TEST_CASE("Parse TCP stream and extract a frame", "[network][parsing]") {
   SECTION("Corrupted flatbuffer is rejected: zero length payload") {
     std::vector<uint8_t> corrupted_packet = valid_packet;
 
-    controls_middleware::control_frame_header* header =
-        reinterpret_cast<controls_middleware::control_frame_header*>(
+    controls_middleware::message_header* header =
+        reinterpret_cast<controls_middleware::message_header*>(
             corrupted_packet.data());
 
     header->payload_length = htonl(0);
@@ -150,7 +150,7 @@ TEST_CASE("Parse TCP stream and extract a frame", "[network][parsing]") {
 
     REQUIRE(result.protocol_error == false);
     REQUIRE(result.bytes_consumed ==
-            sizeof(controls_middleware::control_frame_header));
+            sizeof(controls_middleware::message_header));
     REQUIRE(result.message == nullptr);
   }
 }

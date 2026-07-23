@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "controls_middleware/logging.h"
+#include "logging.h"
 
 static const char* TAG = "sensor_client";
 
@@ -81,7 +81,7 @@ void SensorClient::send_packet(const flatbuffers::FlatBufferBuilder& builder,
   const uint32_t payload_size = builder.GetSize();
 
   // populate the header
-  control_frame_header header;
+  message_header header;
   header.magic = htons(magic_val);
   header.version = 1;
   header.msg_type = msg_type;
@@ -93,7 +93,7 @@ void SensorClient::send_packet(const flatbuffers::FlatBufferBuilder& builder,
 
   // first chunk: header
   iov[0].iov_base = &header;
-  iov[0].iov_len = sizeof(control_frame_header);
+  iov[0].iov_len = sizeof(message_header);
 
   // second chunk: payload
   iov[1].iov_base = const_cast<uint8_t*>(payload_ptr);

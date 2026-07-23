@@ -10,7 +10,7 @@
 #include <thread>
 #include <vector>
 
-#include "controls_middleware/packet.h"
+#include "message.h"
 #include "telemetry_generated.h"
 
 namespace controls_middleware {

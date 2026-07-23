@@ -1,6 +1,6 @@
 #pragma once
 
-#include <controls_middleware/packet.h>
+#include <message.h>
 #include <sys/uio.h>
 
 #include <cstdint>
