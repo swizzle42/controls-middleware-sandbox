@@ -5,8 +5,8 @@
 #include <thread>
 
 #include "common/dispatcher.h"
-#include "message_generated.h"
 #include "common/network_utils.h"
+#include "message_generated.h"
 #include "server.h"
 #include "utility/logging.h"
 
