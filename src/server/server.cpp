@@ -139,8 +139,6 @@ void Server::rebuild_monitor_list() {
   }
 }
 
-int Server::get_client_count() const {
-  return m_clients.size();
-}
+int Server::get_client_count() const { return m_clients.size(); }
 
 }  // namespace middleware

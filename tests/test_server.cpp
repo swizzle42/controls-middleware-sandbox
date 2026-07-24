@@ -11,7 +11,7 @@
 using namespace middleware;
 
 TEST_CASE("Server can accept client connections", "[server][network]") {
-    int fds[2];
+  int fds[2];
   REQUIRE(socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0);
 
   UniqueFd mock_client(fds[0]);

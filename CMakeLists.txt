@@ -57,9 +57,11 @@ target_sources(common
   src/common/message.h
   src/common/message_parser.h
   src/common/unique_fd.h
+  src/common/network_utils.h
   PRIVATE
   src/common/dispatcher.cpp 
   src/common/message_parser.cpp
+  src/common/network_utils.cpp
 )
 target_include_directories(common PUBLIC "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(common PUBLIC flatbuffers message_schema_headers utility)
@@ -69,10 +71,8 @@ add_library(server_core)
 target_sources(server_core
   PUBLIC
   src/server/server.h
-  src/server/network_utils.h
   PRIVATE
   src/server/server.cpp
-  src/server/network_utils.cpp
 )
 target_include_directories(server_core PUBLIC "${CMAKE_SOURCE_DIR}/src/server")
 target_link_libraries(server_core PUBLIC common)
@@ -105,12 +105,14 @@ tests/test_serialisation.cpp
 tests/test_message_parsing.cpp
 tests/test_unique_fd.cpp
 tests/test_server.cpp
+tests/test_client.cpp
 )
 target_link_libraries(tests PRIVATE 
     Catch2::Catch2WithMain
     utility
     common
     server_core
+    client_core
 )
 
 # include custom targets

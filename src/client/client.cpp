@@ -14,68 +14,33 @@
 
 #include "utility/logging.h"
 
-static const char* TAG = "sensor_client";
+static const char* TAG = "client";
 
 namespace middleware {
-SensorClient::SensorClient(std::string_view ip_address, uint16_t port) {
-  // get address info
-  int status;
-  struct addrinfo hints, *client_info;
-
-  memset(&hints, 0, sizeof hints);
-  hints.ai_family = AF_INET;
-  hints.ai_socktype = SOCK_STREAM;
-
-  if ((status = getaddrinfo(ip_address.data(), std::to_string(port).data(),
-                            &hints, &client_info)) != 0) {
-    LOG_ERROR(TAG) << "getaddrinfo: " << gai_strerror(status);
+Client::Client(UniqueFd socket) : m_socket(std::move(socket)) {
+  if (!m_socket.is_valid()) {
+    throw std::runtime_error("Client requires a valid socket");
   }
 
-  // create IPv4 TCP socket
-  m_socket_fd = socket(client_info->ai_family, client_info->ai_socktype,
-                       client_info->ai_protocol);
-  if (m_socket_fd < 0) {
-    LOG_ERROR(TAG) << "Failed to create client socket";
-    throw std::runtime_error("Failed to create network socket");
-  }
-
-  // Connect to the server
-  if (connect(m_socket_fd, client_info->ai_addr, client_info->ai_addrlen) < 0) {
-    close(m_socket_fd);
-    throw std::runtime_error("Failed to connect to the server on port " +
-                             std::to_string(port));
-  }
-
-  LOG_INFO(TAG) << "client created on " << ip_address << ":" << port;
+  LOG_INFO(TAG) << "Client initialised";
 }
 
-SensorClient::~SensorClient() {
-  if (m_socket_fd > 0) {
-    close(m_socket_fd);
-  }
+Client::~Client() { m_socket.reset(); }
+
+Client::Client(Client&& other) noexcept {
+  m_socket = std::move(other.m_socket);
 }
 
-SensorClient::SensorClient(SensorClient&& other) noexcept
-    : m_socket_fd{other.m_socket_fd} {
-  other.m_socket_fd = -1;
-}
-
-SensorClient& SensorClient::operator=(SensorClient&& other) noexcept {
+Client& Client::operator=(Client&& other) noexcept {
   if (this != &other) {
-    if (m_socket_fd >= 0) {
-      close(m_socket_fd);
-    }
-
-    m_socket_fd = other.m_socket_fd;
-    other.m_socket_fd = -1;
+    m_socket = std::move(other.m_socket);
   }
 
   return *this;
 }
 
-void SensorClient::send_packet(const flatbuffers::FlatBufferBuilder& builder,
-                               const msg_type_enum msg_type,
-                               const uint32_t seq) {
+void Client::send_packet(const flatbuffers::FlatBufferBuilder& builder,
+                         const msg_type_enum msg_type, const uint32_t seq) {
   // get the serialised data
   const uint8_t* payload_ptr = builder.GetBufferPointer();
   const uint32_t payload_size = builder.GetSize();
@@ -102,11 +67,11 @@ void SensorClient::send_packet(const flatbuffers::FlatBufferBuilder& builder,
   // send the data
   if (send_all(iov, 2) == -1) {
     LOG_ERROR(TAG) << "failed to send complete packet";
-    throw std::runtime_error("SensorClient::send_packet failed");
+    throw std::runtime_error("Client::send_packet failed");
   }
 }
 
-int SensorClient::send_all(iovec* iov, int iovcnt) {
+int Client::send_all(iovec* iov, int iovcnt) {
   size_t total_sent = 0;
   size_t total_to_send = 0;
 
@@ -116,7 +81,7 @@ int SensorClient::send_all(iovec* iov, int iovcnt) {
   }
 
   while (total_sent < total_to_send) {
-    ssize_t n = writev(m_socket_fd, iov, iovcnt);
+    ssize_t n = writev(m_socket.get(), iov, iovcnt);
 
     // there's been an error on write
     if (n < 0) {
