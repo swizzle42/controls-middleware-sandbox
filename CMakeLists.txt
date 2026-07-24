@@ -105,12 +105,14 @@ tests/test_serialisation.cpp
 tests/test_message_parsing.cpp
 tests/test_unique_fd.cpp
 tests/test_server.cpp
+tests/test_client.cpp
 )
 target_link_libraries(tests PRIVATE 
     Catch2::Catch2WithMain
     utility
     common
     server_core
+    client_core
 )
 
 # include custom targets

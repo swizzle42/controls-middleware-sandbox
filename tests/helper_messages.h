@@ -40,3 +40,25 @@ inline std::vector<uint8_t> generate_valid_network_stream(
 
   return stream;
 }
+
+inline flatbuffers::FlatBufferBuilder generate_telemetry_builder() {
+  flatbuffers::FlatBufferBuilder builder(1024);
+
+  uint16_t expected_id{64};
+  uint8_t expected_status{1};
+  uint64_t expected_timestamp{1700000000};
+  float expected_value{420.123f};
+
+  // create a telemetry payload
+  auto telemetry_offset =
+      middleware::CreateTelemetry(builder, expected_id, expected_status,
+                                  expected_timestamp, expected_value);
+
+  // place into a message
+  auto message_offset = middleware::CreateMessage(
+      builder, middleware::Payload_Telemetry, telemetry_offset.Union());
+
+  builder.Finish(message_offset);
+
+  return builder;
+}
