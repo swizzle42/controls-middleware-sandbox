@@ -28,14 +28,15 @@ class Client {
   Client& operator=(Client&& other) noexcept;
 
   /**
-   * @brief Transmit a pre-serialised payload
+   * @brief Transmit a pre-serialised payload, adding the header
    *
-   * @param builder: finished FlatBuffer builder
+   * @param payload: view over serialised data
    * @param msg_type: type of message being sent
-   * @param seq: sequence number
+   * @param seq: sequence number for packet tracking
+   * @return true if the packet is successfully queued
    */
-  void send_packet(const flatbuffers::FlatBufferBuilder& builder,
-                   const msg_type_enum msg_type, const uint32_t seq);
+  bool send_packet(std::span<const uint8_t> payload, msg_type_enum msg_type,
+                   uint32_t sequence_number);
 
   /**
    * @brief Begin recieving messages
@@ -53,8 +54,7 @@ class Client {
   std::vector<uint8_t> m_rx_buffer;
 
   // send_all method
-  // int send_all(const uint8_t* buf, int& len);
-  int send_all(iovec* iov, int iovcnt);
+  bool send_all(iovec* iov, int iovcnt);
 
   // background listen loop
   void listen_loop(std::stop_token stop_token, const MessageCallback& callback);
