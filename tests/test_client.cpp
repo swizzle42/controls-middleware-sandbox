@@ -44,6 +44,32 @@ TEST_CASE("Client can send messages", "[client][network]") {
 
     REQUIRE(VerifyMessageBuffer(verifier));
   }
+}
 
-  
+TEST_CASE("Client can receive messages", "[client][network]") {
+  int fds[2];
+  REQUIRE(socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0);
+
+  UniqueFd mock_server(fds[0]);
+  UniqueFd mock_client(fds[1]);
+
+  Client client(std::move(mock_client));
+
+  std::atomic<int> callback_count{0};
+
+  auto callback = [&callback_count](const Message&) { callback_count++; };
+
+  client.start_receiving(callback);
+
+  SECTION("Client can receive a valid message") {
+    std::vector<uint8_t> payload = generate_valid_network_stream(2);
+
+    ssize_t bytes_written =
+        send(mock_server.get(), payload.data(), payload.size(), 0);
+    REQUIRE((size_t)bytes_written == payload.size());
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+
+    REQUIRE(callback_count == 2);
+  }
 }

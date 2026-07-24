@@ -3,6 +3,7 @@
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <sys/uio.h>
@@ -12,6 +13,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "common/message_parser.h"
 #include "utility/logging.h"
 
 static const char* TAG = "client";
@@ -71,6 +73,10 @@ void Client::send_packet(const flatbuffers::FlatBufferBuilder& builder,
   }
 }
 
+void Client::start_receiving(const MessageCallback& callback) {
+  m_worker_thread = std::jthread(&Client::listen_loop, this, callback);
+}
+
 int Client::send_all(iovec* iov, int iovcnt) {
   size_t total_sent = 0;
   size_t total_to_send = 0;
@@ -110,6 +116,59 @@ int Client::send_all(iovec* iov, int iovcnt) {
   }
 
   return 0;
+}
+
+void Client::listen_loop(std::stop_token stop_token,
+                         const MessageCallback& callback) {
+  if (!m_socket.is_valid()) {
+    LOG_ERROR(TAG) << "client socket isn't valid";
+    return;
+  }
+
+  pollfd client_pollfd = {.fd = m_socket.get(), .events = POLLIN, .revents = 0};
+
+  while (!stop_token.stop_requested()) {
+    int ready = poll(&client_pollfd, 1, 100);
+
+    // handle errors in poll
+    if (ready < 0) {
+      if (errno == EINTR) continue;
+      throw std::runtime_error("Poll failed");
+    }
+
+    // no events? continue
+    if (ready == 0) continue;
+
+    // otherwise we have an event
+    handle_receive(callback);
+  }
+}
+
+void Client::handle_receive(const MessageCallback& callback) {
+  uint8_t scratchpad[1024];
+  ssize_t bytes_read = recv(m_socket.get(), scratchpad, sizeof(scratchpad), 0);
+
+  // recv error
+  if (bytes_read <= 0) {
+    if (bytes_read < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+      return;
+    }
+    LOG_INFO(TAG) << "Server Disconnected";
+    return;
+  }
+
+  // append data to internal rx buffer
+  m_rx_buffer.insert(m_rx_buffer.end(), scratchpad, scratchpad + bytes_read);
+
+  // parse the read data
+  MessageParser parser;
+  if (parser.process_data(m_rx_buffer, callback) ==
+      MessageParser::Result::ProtocolViolation) {
+    LOG_WARN(TAG) << "protocol violation";
+    return;
+  }
+
+  return;
 }
 
 }  // namespace middleware
