@@ -1,14 +1,14 @@
 #pragma once
 
-#include <controls_middleware/packet.h>
 #include <sys/uio.h>
 
 #include <cstdint>
 #include <string_view>
 
+#include "common/message.h"
 #include "flatbuffers/flatbuffers.h"
 
-namespace controls_middleware {
+namespace middleware {
 class SensorClient {
  public:
   SensorClient(std::string_view ip_address, uint16_t port);
@@ -41,4 +41,4 @@ class SensorClient {
   // int send_all(const uint8_t* buf, int& len);
   int send_all(iovec* iov, int iovcnt);
 };
-}  // namespace controls_middleware
+}  // namespace middleware

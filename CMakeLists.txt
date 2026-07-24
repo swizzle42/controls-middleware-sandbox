@@ -8,8 +8,15 @@ project(
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Compiler options
-add_compile_options(-Wall -Wextra -Wpedantic -Werror)
+# Testing with Catch2
+include(FetchContent)
+
+# Fetch Catch2 from Github
+FetchContent_Declare(
+  Catch2
+  GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+  GIT_TAG v3.15.2)
+FetchContent_MakeAvailable(Catch2)
 
 # External Libraries flatbuffers
 set(FLATBUFFERS_BUILD_TESTS
@@ -23,28 +30,88 @@ set(FLATBUFFERS_SRC_DIR "${CMAKE_SOURCE_DIR}/flatbuffers")
 add_subdirectory(${FLATBUFFERS_SRC_DIR}
                  ${CMAKE_CURRENT_BINARY_DIR}/flatbuffers-build EXCLUDE_FROM_ALL)
 
-# flatbuffers schema generation
+# Flatbuffers Schema Generation
 include(${FLATBUFFERS_SRC_DIR}/CMake/BuildFlatBuffers.cmake)
-set(SCHEMA_FILES "${CMAKE_SOURCE_DIR}/schema/telemetry.fbs")
-flatbuffers_generate_headers(TARGET telemetry_schema_headers SCHEMAS
+set(SCHEMA_FILES "${CMAKE_SOURCE_DIR}/schema/message.fbs")
+flatbuffers_generate_headers(TARGET message_schema_headers SCHEMAS
                              ${SCHEMA_FILES})
 
-# add a common library
-add_library(controls_common src/common/logging.cpp src/common/dispatcher.cpp)
-target_link_libraries(controls_common PRIVATE flatbuffers telemetry_schema_headers)
-target_include_directories(controls_common PUBLIC "${CMAKE_SOURCE_DIR}/include")
+# Compiler options
+add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 
-# broker server executable
-add_executable(broker_server src/server/server.cpp src/server/main.cpp)
+# Utility Library
+add_library(utility)
+target_sources(utility
+  PUBLIC
+    src/utility/logging.h
+  PRIVATE
+    src/utility/logging.cpp
+)
+target_include_directories(utility PUBLIC "${CMAKE_SOURCE_DIR}/src")
 
-target_link_libraries(broker_server PRIVATE controls_common flatbuffers
-                                            telemetry_schema_headers)
+# Common Library
+add_library(common)
+target_sources(common
+  PUBLIC
+  src/common/dispatcher.h
+  src/common/message.h
+  src/common/message_parser.h
+  src/common/unique_fd.h
+  PRIVATE
+  src/common/dispatcher.cpp 
+  src/common/message_parser.cpp
+)
+target_include_directories(common PUBLIC "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(common PUBLIC flatbuffers message_schema_headers utility)
 
-# sensor client executable
-add_executable(sensor_client src/client/client.cpp src/client/main.cpp)
+# Server Core Library
+add_library(server_core)
+target_sources(server_core
+  PUBLIC
+  src/server/server.h
+  src/server/network_utils.h
+  PRIVATE
+  src/server/server.cpp
+  src/server/network_utils.cpp
+)
+target_include_directories(server_core PUBLIC "${CMAKE_SOURCE_DIR}/src/server")
+target_link_libraries(server_core PUBLIC common)
 
-target_link_libraries(sensor_client PRIVATE controls_common flatbuffers
-                                            telemetry_schema_headers)
+# Client Core Library
+add_library(client_core src/client/client.cpp)
+target_sources(client_core
+  PUBLIC
+  src/client/client.h
+  PRIVATE
+  src/client/client.cpp
+)
+target_include_directories(client_core PUBLIC "${CMAKE_SOURCE_DIR}/src/client")
+target_link_libraries(client_core PUBLIC common)
+
+# Server
+add_executable(server src/server/main.cpp)
+target_link_libraries(server PRIVATE server_core)
+
+# Client
+add_executable(client src/client/main.cpp)
+target_link_libraries(client PRIVATE client_core)
+
+# Tests
+add_executable(tests)
+target_sources(tests
+PRIVATE
+tests/helper_messages.h
+tests/test_serialisation.cpp
+tests/test_message_parsing.cpp
+tests/test_unique_fd.cpp
+tests/test_server.cpp
+)
+target_link_libraries(tests PRIVATE 
+    Catch2::Catch2WithMain
+    utility
+    common
+    server_core
+)
 
 # include custom targets
 include(cmake/format.cmake)

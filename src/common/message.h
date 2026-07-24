@@ -1,15 +1,18 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 
-namespace controls_middleware {
+#include "message_generated.h"
+
+namespace middleware {
 
 const static uint16_t magic_val = 0xFACE;
 
 enum class msg_type_enum : uint8_t { TELEMETRY = 1 };
 
 #pragma pack(push, 1)
-struct control_frame_header {
+struct message_header {
   uint16_t magic;           // 2 bytes
   uint8_t version;          // 1 byte
   msg_type_enum msg_type;   // 1 byte
@@ -18,11 +21,6 @@ struct control_frame_header {
 };  // 8 bytes
 #pragma pack(pop)
 
-struct sensor_packet {
-  uint16_t device_id;  // 2 bytes
-  uint8_t status;      // 1 byte
-  uint64_t timestamp;  // 8 bytes
-  float value;         // 4 bytes
-};  // 16 bytes
+using MessageCallback = std::function<void(const Message&)>;
 
-}  // namespace controls_middleware
+}  // namespace middleware

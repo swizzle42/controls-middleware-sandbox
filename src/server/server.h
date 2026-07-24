@@ -5,34 +5,29 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
-#include <string_view>
 #include <thread>
-#include <vector>
 
-#include "controls_middleware/packet.h"
-#include "telemetry_generated.h"
+#include "common/message.h"
+#include "common/unique_fd.h"
 
-namespace controls_middleware {
-
-// context for client data buffer
-typedef struct {
+namespace middleware {
+struct ClientSession {
+  UniqueFd socket;
   std::vector<uint8_t> rx_buffer;
-  size_t read_ptr{0};
-} buffer_ctx_t;
 
-class SensorServer {
+  // Constructor takes ownership of fd
+  explicit ClientSession(UniqueFd&& fd) : socket(std::move(fd)) {}
+};
+
+enum class ClientAction { KeepAlive, Disconnect };
+
+class Server {
  public:
-  using MessageCallback = std::function<void(const Message&)>;
+  // constructor
+  Server(UniqueFd listener_socket);
 
-  // constructor: prepare listening socket but don't start the loop yet
-  SensorServer(std::string_view ip_address, uint16_t port);
-
-  // destructor: ensure background thread is stopped and all sockets closed
-  ~SensorServer();
-
-  // prevent copying
-  SensorServer(const SensorServer&) = delete;
-  SensorServer& operator=(const SensorServer&) = delete;
+  // destructor
+  ~Server();
 
   /**
    * @brief start the server executation loop in a background thread
@@ -44,47 +39,37 @@ class SensorServer {
    */
   void stop();
 
- private:
   /**
-   * @brief get listening socket
-   */
-  int get_listener_socket(std::string_view address, std::string_view port);
-
-  /**
-   * @brief internal listen loop
+   * @brief loop over sockets registered with the server, listening for events
    */
   void listen_loop(std::stop_token stop_token, MessageCallback callback);
 
   /**
-   * @brief process the client message buffer
+   * @brief method to inject a connection to the server
    */
-  int process_client_buffer(buffer_ctx_t& context,
-                            const MessageCallback& callback);
+  void inject_connection(UniqueFd connected_socket);
 
   /**
-   * @brief handle new connections and stage them
+   * @brief method to get number of connected clients
    */
-  void handle_new_connection(pollfd& listen_slot,
-                             std::vector<pollfd>& clients_to_add);
+  int get_client_count() const;
 
-  /**
-   * @brief handle client events
-   */
-  void handle_client_event(const pollfd& client_slot,
-                           const MessageCallback& callback,
-                           std::vector<int>& fds_to_remove);
+ private:
+  std::jthread m_worker_thread;
+  std::atomic<bool> m_is_running{false};
 
-  /**
-   * @brief apply any staged changes to the list of active sockets
-   */
-  void apply_staged_updates(std::vector<int>& fds_to_remove,
-                            std::vector<pollfd>& clients_to_add);
+  UniqueFd m_listener_socket;
 
-  std::vector<pollfd> m_monitor_list;  // list of active sockets
-  std::unordered_map<int, buffer_ctx_t>
-      m_buffers;                          // buffers for each active socket
-  std::jthread m_worker_thread;           // handle to background worker
-  std::atomic<bool> m_is_running{false};  // thread-safe flag tracking state
+  std::vector<pollfd> m_monitor_list;
+  std::vector<ClientSession> m_clients;
+
+  // Query functions
+  UniqueFd accept_new_connection();
+  ClientAction handle_client_read(ClientSession& client,
+                                  const MessageCallback& callback);
+
+  // Command functions
+  void remove_disconnected_clients();
+  void rebuild_monitor_list();
 };
-
-}  // namespace controls_middleware
+}  // namespace middleware
