@@ -6,22 +6,23 @@
 #include <string_view>
 
 #include "common/message.h"
+#include "common/unique_fd.h"
 #include "flatbuffers/flatbuffers.h"
 
 namespace middleware {
-class SensorClient {
+class Client {
  public:
-  SensorClient(std::string_view ip_address, uint16_t port);
-  ~SensorClient();
+  Client(UniqueFd socket);
+  ~Client();
 
   // delete copy constructor and copy assignment as a
   // network client cannot belong to multiple sensors
-  SensorClient(const SensorClient&) = delete;
-  SensorClient& operator=(const SensorClient&) = delete;
+  Client(const Client&) = delete;
+  Client& operator=(const Client&) = delete;
 
   // allow moving the resource
-  SensorClient(SensorClient&& other) noexcept;
-  SensorClient& operator=(SensorClient&& other) noexcept;
+  Client(Client&& other) noexcept;
+  Client& operator=(Client&& other) noexcept;
 
   /**
    * @brief Transmit a pre-serialised payload
@@ -35,7 +36,7 @@ class SensorClient {
 
  private:
   // file descriptor/resource handle
-  int m_socket_fd{-1};
+  UniqueFd m_socket;
 
   // send_all method
   // int send_all(const uint8_t* buf, int& len);
