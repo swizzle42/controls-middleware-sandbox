@@ -7,6 +7,8 @@
 #include "flatbuffers/flatbuffers.h"
 #include "message_generated.h"
 
+using namespace middleware;
+
 inline std::vector<uint8_t> generate_valid_network_stream(
     int num_messages = 1) {
   std::vector<uint8_t> stream;
@@ -14,20 +16,18 @@ inline std::vector<uint8_t> generate_valid_network_stream(
 
   for (int i = 0; i < num_messages; i++) {
     builder.Clear();
-    auto telemetry =
-        middleware::CreateTelemetry(builder, 101, 1, 1234567890, 123.456f);
+    auto telemetry = CreateTelemetry(builder, 101, 1, 1234567890, 123.456f);
 
-    auto message = middleware::CreateMessage(
-        builder, middleware::Payload_Telemetry, telemetry.Union());
+    auto message = CreateMessage(builder, Payload_Telemetry, telemetry.Union());
 
     builder.Finish(message);
 
     uint32_t payload_length = builder.GetSize();
 
-    middleware::message_header header;
-    header.magic = htons(middleware::magic_val);
-    header.version = 1;
-    header.msg_type = middleware::msg_type_enum::TELEMETRY;
+    message_header header;
+    header.magic = htons(magic_val);
+    header.version = htons(1);
+    header.msg_type = static_cast<uint16_t>(msg_type_enum::TELEMETRY);
     header.seq_num = htonl(1);
     header.payload_length = htonl(payload_length);
 
@@ -50,13 +50,12 @@ inline flatbuffers::FlatBufferBuilder generate_telemetry_builder() {
   float expected_value{420.123f};
 
   // create a telemetry payload
-  auto telemetry_offset =
-      middleware::CreateTelemetry(builder, expected_id, expected_status,
-                                  expected_timestamp, expected_value);
+  auto telemetry_offset = CreateTelemetry(builder, expected_id, expected_status,
+                                          expected_timestamp, expected_value);
 
   // place into a message
-  auto message_offset = middleware::CreateMessage(
-      builder, middleware::Payload_Telemetry, telemetry_offset.Union());
+  auto message_offset =
+      CreateMessage(builder, Payload_Telemetry, telemetry_offset.Union());
 
   builder.Finish(message_offset);
 

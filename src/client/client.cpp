@@ -41,18 +41,21 @@ Client& Client::operator=(Client&& other) noexcept {
   return *this;
 }
 
-void Client::send_packet(const flatbuffers::FlatBufferBuilder& builder,
-                         const msg_type_enum msg_type, const uint32_t seq) {
+// void Client::send_packet(const flatbuffers::FlatBufferBuilder& builder,
+//                          const msg_type_enum msg_type, const uint32_t seq)
+bool Client::send_packet(std::span<const uint8_t> payload,
+                         msg_type_enum msg_type, uint32_t sequence_number) {
   // get the serialised data
-  const uint8_t* payload_ptr = builder.GetBufferPointer();
-  const uint32_t payload_size = builder.GetSize();
+  void* payload_data =
+      const_cast<void*>(static_cast<const void*>(payload.data()));
+  uint32_t payload_size = static_cast<uint32_t>(payload.size());
 
   // populate the header
   message_header header;
   header.magic = htons(magic_val);
-  header.version = 1;
-  header.msg_type = msg_type;
-  header.seq_num = htonl(seq);
+  header.version = htons(1);
+  header.msg_type = htons(static_cast<uint8_t>(msg_type));
+  header.seq_num = htonl(sequence_number);
   header.payload_length = htonl(payload_size);
 
   // create an iovec
@@ -63,21 +66,23 @@ void Client::send_packet(const flatbuffers::FlatBufferBuilder& builder,
   iov[0].iov_len = sizeof(message_header);
 
   // second chunk: payload
-  iov[1].iov_base = const_cast<uint8_t*>(payload_ptr);
+  iov[1].iov_base = payload_data;
   iov[1].iov_len = payload_size;
 
   // send the data
-  if (send_all(iov, 2) == -1) {
+  if (!send_all(iov, 2)) {
     LOG_ERROR(TAG) << "failed to send complete packet";
-    throw std::runtime_error("Client::send_packet failed");
+    return false;
   }
+
+  return true;
 }
 
 void Client::start_receiving(const MessageCallback& callback) {
   m_worker_thread = std::jthread(&Client::listen_loop, this, callback);
 }
 
-int Client::send_all(iovec* iov, int iovcnt) {
+bool Client::send_all(iovec* iov, int iovcnt) {
   size_t total_sent = 0;
   size_t total_to_send = 0;
 
@@ -87,21 +92,25 @@ int Client::send_all(iovec* iov, int iovcnt) {
   }
 
   while (total_sent < total_to_send) {
-    ssize_t n = writev(m_socket.get(), iov, iovcnt);
+    ssize_t bytes_written = writev(m_socket.get(), iov, iovcnt);
 
     // there's been an error on write
-    if (n < 0) {
-      if (errno == EINTR) continue;
-      return -1;
+    if (bytes_written < 0) {
+      if (errno == EINTR || errno == EWOULDBLOCK) {
+        LOG_WARN(TAG) << "socket buffer full, packet dropped.";
+      } else {
+        LOG_WARN(TAG) << "fatal write error: " << strerror(errno);
+      }
+      return false;
     }
     // no bytes have been written, connection closed
-    if (n == 0) {
-      return -1;
+    if (bytes_written == 0) {
+      return false;
     }
     // otherwise, increment the number of bytes written
-    total_sent += n;
+    total_sent += bytes_written;
 
-    size_t remaining = n;
+    size_t remaining = bytes_written;
     while (remaining > 0 && iovcnt > 0) {
       if (remaining >= iov[0].iov_len) {
         remaining -= iov[0].iov_len;
@@ -115,7 +124,7 @@ int Client::send_all(iovec* iov, int iovcnt) {
     }
   }
 
-  return 0;
+  return true;
 }
 
 void Client::listen_loop(std::stop_token stop_token,

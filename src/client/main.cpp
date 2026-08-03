@@ -149,8 +149,12 @@ int main(int argc, char *argv[]) {
       }
 
       LOG_INFO(TAG) << "sending message";
-      client.send_packet(builder, msg_type_enum::TELEMETRY, 1);
-      LOG_INFO(TAG) << "message sent successfully";
+      auto payload = builder.GetBufferSpan();
+      if (!client.send_packet(payload, msg_type_enum::TELEMETRY, 1)) {
+        LOG_ERROR(TAG) << "message failed to send";
+      } else {
+        LOG_INFO(TAG) << "message sent successfully";
+      }
 
       // clear the builder
       builder.Clear();
